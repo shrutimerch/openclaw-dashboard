@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenClaw Dashboard</title>
+<style>
+  :root {
+    --bg-0: #0d1117;
+    --bg-1: #161b22;
+    --bg-2: #21262d;
+    --bg-3: #2d333b;
+    --bg-4: #373e47;
+    --border: #30363d;
+    --text-0: #e6edf3;
+    --text-1: #8b949e;
+    --text-2: #6e7681;
+    --accent: #238636;
+    --accent-blue: #1f6feb;
+    --accent-orange: #d29922;
+    --accent-purple: #7c3aed;
+    --accent-teal: #0e7490;
+    --inter-agent-bg: #1a2a3a;
+    --inter-agent-border: #1f6feb;
+    --user-bubble: #1a3a1a;
+    --user-border: #238636;
+    --assistant-bg: #1e2533;
+    --tool-bg: #1c1f26;
+    --danger: #da3633;
+    --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg-0);
+    color: var(--text-0);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    background: var(--bg-1);
+    border-bottom: 1px solid var(--border);
+    padding: 0 16px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  #topbar .logo {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-0);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #topbar .logo .claw { font-size: 20px; }
+
+  .tab-bar {
+    display: flex;
+    gap: 4px;
+    margin-left: 8px;
+  }
+
+  .tab-btn {
+    background: none;
+    border: 1px solid transparent;
+    color: var(--text-1);
+    padding: 5px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: var(--font-sans);
+    transition: all 0.15s;
+  }
+
+  .tab-btn:hover { background: var(--bg-3); color: var(--text-0); }
+  .tab-btn.active {
+    background: var(--bg-3);
+    border-color: var(--border);
+    color: var(--text-0);
+  }
+
+  .topbar-controls {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .toggle-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-1);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .toggle-label input[type="checkbox"] {
+    accent-color: var(--accent-blue);
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+  }
+
+  #refresh-status {
+    font-size: 11px;
+    color: var(--text-2);
+  }
+
+  .refresh-btn {
+    background: var(--bg-3);
+    border: 1px solid var(--border);
+    color: var(--text-1);
+    padding: 4px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: all 0.15s;
+  }
+
+  .refresh-btn:hover { background: var(--bg-4); color: var(--text-0); }
+
+  /* ── MAIN LAYOUT ── */
+  #main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    width: 280px;
+    min-width: 200px;
+    max-width: 400px;
+    background: var(--bg-1);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  #sidebar-header {
+    padding: 12px 14px 8px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  #sidebar-search {
+    width: 100%;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    color: var(--text-0);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    outline: none;
+    font-family: var(--font-sans);
+  }
+
+  #sidebar-search:focus { border-color: var(--accent-blue); }
+  #sidebar-search::placeholder { color: var(--text-2); }
+
+  #session-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+  }
+
+  .agent-group {
+    margin-bottom: 4px;
+  }
+
+  .agent-group-header {
+    padding: 6px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .agent-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .agent-dot.cto { background: var(--accent); }
+  .agent-dot.ceo { background: var(--accent-orange); }
+
+  .session-item {
+    padding: 8px 14px;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: all 0.1s;
+    position: relative;
+  }
+
+  .session-item:hover { background: var(--bg-2); }
+  .session-item.active {
+    background: var(--bg-2);
+    border-left-color: var(--accent-blue);
+  }
+
+  .session-item .session-key {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-0);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 3px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .session-item .session-meta {
+    font-size: 11px;
+    color: var(--text-2);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .badge.inter-agent {
+    background: rgba(31, 111, 235, 0.2);
+    color: #58a6ff;
+    border: 1px solid rgba(31, 111, 235, 0.4);
+  }
+
+  .badge.channel {
+    background: var(--bg-3);
+    color: var(--text-2);
+  }
+
+  /* ── CONTENT AREA ── */
+  #content {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .view { display: none; flex: 1; overflow: hidden; flex-direction: column; }
+  .view.active { display: flex; }
+
+  /* ── THREAD VIEW ── */
+  #thread-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-1);
+    flex-shrink: 0;
+  }
+
+  #thread-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-0);
+    margin-bottom: 3px;
+  }
+
+  #thread-meta {
+    font-size: 11px;
+    color: var(--text-2);
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  #thread-filter {
+    margin-left: auto;
+  }
+
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  #empty-state {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--text-2);
+  }
+
+  #empty-state .empty-icon { font-size: 48px; opacity: 0.3; }
+  #empty-state p { font-size: 14px; }
+
+  /* ── MESSAGE BUBBLES ── */
+  .msg-wrapper {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 8px;
+  }
+
+  .msg-wrapper.user { align-items: flex-end; }
+  .msg-wrapper.assistant { align-items: flex-start; }
+  .msg-wrapper.toolResult { align-items: flex-start; }
+
+  .msg-role-label {
+    font-size: 10px;
+    color: var(--text-2);
+    margin-bottom: 3px;
+    padding: 0 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .inter-agent-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    background: rgba(31, 111, 235, 0.15);
+    border: 1px solid rgba(31, 111, 235, 0.5);
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #58a6ff;
+  }
+
+  .msg-bubble {
+    max-width: 72%;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.55;
+    word-break: break-word;
+    position: relative;
+  }
+
+  .msg-bubble:hover .msg-ts { opacity: 1; }
+
+  .msg-ts {
+    position: absolute;
+    top: -18px;
+    right: 4px;
+    font-size: 10px;
+    color: var(--text-2);
+    opacity: 0;
+    transition: opacity 0.2s;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .msg-wrapper.user .msg-bubble {
+    background: var(--user-bubble);
+    border: 1px solid var(--user-border);
+    border-bottom-right-radius: 3px;
+  }
+
+  .msg-wrapper.assistant .msg-bubble {
+    background: var(--assistant-bg);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 3px;
+  }
+
+  .msg-wrapper.toolResult .msg-bubble {
+    background: var(--tool-bg);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  /* Inter-agent highlight */
+  .msg-wrapper.inter-agent .msg-bubble {
+    background: var(--inter-agent-bg);
+    border-color: var(--inter-agent-border);
+    box-shadow: 0 0 0 1px rgba(31, 111, 235, 0.2);
+  }
+
+  /* ── CONTENT BLOCKS ── */
+  .text-block { white-space: pre-wrap; }
+
+  .thinking-block {
+    margin: 4px 0;
+  }
+
+  .collapsible-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    padding: 4px 8px;
+    background: var(--bg-3);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-size: 11px;
+    color: var(--text-1);
+    user-select: none;
+    transition: background 0.1s;
+  }
+
+  .collapsible-header:hover { background: var(--bg-4); }
+
+  .collapsible-arrow {
+    font-size: 9px;
+    transition: transform 0.2s;
+    display: inline-block;
+  }
+
+  .collapsible-body {
+    display: none;
+    padding: 8px 10px;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 5px 5px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-1);
+    white-space: pre-wrap;
+    overflow-x: auto;
+    max-height: 300px;
+    overflow-y: auto;
+    word-break: break-all;
+  }
+
+  .collapsible.open .collapsible-arrow { transform: rotate(90deg); }
+  .collapsible.open .collapsible-body { display: block; }
+
+  .tool-call-block {
+    margin: 4px 0;
+  }
+
+  .tool-call-header {
+    background: rgba(124, 58, 237, 0.1);
+    border-color: rgba(124, 58, 237, 0.4);
+    color: #a78bfa;
+  }
+
+  .tool-result-header {
+    background: rgba(14, 116, 144, 0.1);
+    border-color: rgba(14, 116, 144, 0.4);
+    color: #67e8f9;
+  }
+
+  .thinking-header {
+    background: rgba(217, 153, 34, 0.08);
+    border-color: rgba(217, 153, 34, 0.3);
+    color: #f0b429;
+  }
+
+  .usage-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    background: var(--bg-3);
+    border-radius: 4px;
+    font-size: 10px;
+    color: var(--text-2);
+    font-family: var(--font-mono);
+  }
+
+  /* ── INTER-AGENT CHAT VIEW ── */
+  #inter-agent-view {
+    flex-direction: column;
+  }
+
+  #inter-agent-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-1);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  #inter-agent-header h2 {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  #inter-agent-count {
+    font-size: 11px;
+    color: var(--text-2);
+  }
+
+  .convo-filter-label {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-1);
+  }
+
+  #convo-filter {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    color: var(--text-0);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    outline: none;
+    cursor: pointer;
+    font-family: var(--font-sans);
+  }
+
+  #convo-filter:focus { border-color: var(--accent-blue); }
+
+  #inter-agent-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  /* ── CHAT BUBBLES ── */
+  .chat-msg {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 14px;
+  }
+
+  .chat-msg-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 5px;
+    padding-left: 2px;
+    flex-wrap: wrap;
+  }
+
+  .chat-thinking-inline {
+    display: inline-flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .chat-thinking-inline .collapsible-header {
+    padding: 2px 7px;
+    font-size: 11px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
+  .chat-thinking-inline .collapsible-body {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 100;
+    width: 420px;
+    max-width: 90vw;
+    border-radius: 0 6px 6px 6px;
+    margin-top: 2px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  }
+
+  .chat-msg-header .usage-chips-row {
+    margin-left: 0;
+    margin-top: 0;
+  }
+
+  .chat-avatar {
+    font-size: 18px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .chat-sender-name {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .chat-sender-name.kaspar { color: #3fb950; }
+  .chat-sender-name.mira   { color: #f0b429; }
+
+  .chat-ts {
+    font-size: 11px;
+    color: var(--text-2);
+    font-weight: 400;
+  }
+
+  .chat-bubble {
+    margin-left: 28px;
+    padding: 10px 14px;
+    border-radius: 0 10px 10px 10px;
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-width: 80%;
+    display: inline-block;
+  }
+
+  .chat-bubble.kaspar {
+    background: rgba(35, 134, 54, 0.12);
+    border: 1px solid rgba(35, 134, 54, 0.35);
+    color: var(--text-0);
+  }
+
+  .chat-bubble.mira {
+    background: rgba(240, 180, 41, 0.1);
+    border: 1px solid rgba(240, 180, 41, 0.3);
+    color: var(--text-0);
+  }
+
+  .chat-session-ref {
+    margin-left: 28px;
+    margin-top: 4px;
+    font-size: 10px;
+    color: var(--text-2);
+  }
+
+  .chat-session-ref .ia-session-link {
+    font-size: 10px;
+    color: var(--accent-blue);
+    cursor: pointer;
+    text-underline-offset: 2px;
+    text-decoration: underline;
+  }
+
+  .chat-session-ref .ia-session-link:hover { color: #79c0ff; }
+
+  /* ── USAGE CHIPS ── */
+  .usage-chips-row {
+    margin-left: 28px;
+    margin-top: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .uc {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: var(--font-mono);
+    background: var(--bg-3);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+
+  .uc-in  { color: #58a6ff; border-color: rgba(88,166,255,0.25); background: rgba(88,166,255,0.07); }
+  .uc-out { color: #3fb950; border-color: rgba(63,185,80,0.25);  background: rgba(63,185,80,0.07);  }
+  .uc-cr  { color: #f0b429; border-color: rgba(240,180,41,0.25); background: rgba(240,180,41,0.07); }
+  .uc-cw  { color: #a78bfa; border-color: rgba(167,139,250,0.25);background: rgba(167,139,250,0.07);}
+  .uc-cost{ color: var(--text-2); }
+
+  .chat-date-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 16px 0 10px;
+    font-size: 11px;
+    color: var(--text-2);
+  }
+
+  .chat-date-divider::before, .chat-date-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── SCROLLBARS ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--bg-4); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-2); }
+
+  /* ── LOADING / ERROR ── */
+  .loading-spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent-blue);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    vertical-align: middle;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-banner {
+    background: rgba(218, 54, 51, 0.1);
+    border: 1px solid var(--danger);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 12px;
+    color: #f85149;
+    margin: 8px;
+  }
+
+  /* ── DIVIDERS ── */
+  .date-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0 6px;
+    font-size: 11px;
+    color: var(--text-2);
+  }
+
+  .date-divider::before, .date-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── RESIZER ── */
+  #resizer {
+    width: 4px;
+    background: transparent;
+    cursor: col-resize;
+    flex-shrink: 0;
+    transition: background 0.2s;
+  }
+
+  #resizer:hover, #resizer.dragging { background: var(--accent-blue); }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="logo">
+    <span class="claw">🦞</span>
+    <span>OpenClaw Dashboard</span>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" data-tab="sessions">Sessions</button>
+    <button class="tab-btn" data-tab="inter-agent">📨 Agent-to-Agent</button>
+  </div>
+
+  <div class="topbar-controls">
+    <label class="toggle-label">
+      <input type="checkbox" id="filter-inter-agent">
+      Show inter-agent only
+    </label>
+    <label class="toggle-label">
+      <input type="checkbox" id="auto-refresh">
+      Auto-refresh
+    </label>
+    <span id="refresh-status"></span>
+    <button class="refresh-btn" id="refresh-btn">↻ Refresh</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <input type="text" id="sidebar-search" placeholder="Search sessions…">
+    </div>
+    <div id="session-list">
+      <div style="padding: 20px; text-align:center; color: var(--text-2); font-size:12px;">
+        <span class="loading-spinner"></span> Loading sessions…
+      </div>
+    </div>
+  </div>
+
+  <div id="resizer"></div>
+
+  <!-- CONTENT -->
+  <div id="content">
+
+    <!-- SESSIONS VIEW -->
+    <div class="view active" id="sessions-view">
+      <!-- Thread header (hidden until session selected) -->
+      <div id="thread-header" style="display:none">
+        <div id="thread-title">—</div>
+        <div id="thread-meta">
+          <span id="thread-agent"></span>
+          <span id="thread-tokens"></span>
+          <span id="thread-msg-count"></span>
+          <label class="toggle-label" id="thread-filter">
+            <input type="checkbox" id="filter-ia-thread">
+            Inter-agent only
+          </label>
+        </div>
+      </div>
+
+      <!-- Empty state -->
+      <div id="empty-state">
+        <div class="empty-icon">🦞</div>
+        <p>Select a session to view messages</p>
+      </div>
+
+      <!-- Messages -->
+      <div id="messages" style="display:none"></div>
+    </div>
+
+    <!-- INTER-AGENT VIEW -->
+    <div class="view" id="inter-agent-view">
+      <div id="inter-agent-header">
+        <h2>💬 Agent-to-Agent</h2>
+        <span id="inter-agent-count" class="loading-spinner"></span>
+        <div class="convo-filter-label">
+          Conversation:
+          <select id="convo-filter">
+            <option value="kaspar-mira">⚙️ Kaspar ↔ 🌟 Mira</option>
+          </select>
+        </div>
+      </div>
+      <div id="inter-agent-messages">
+        <div style="text-align:center; color: var(--text-2); font-size:12px; padding:40px;">
+          <span class="loading-spinner"></span> Loading…
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ──────────────────────────────────────────────
+// State
+// ──────────────────────────────────────────────
+const API = '';  // relative — served from same origin
+let sessions = [];
+let currentSession = null;
+let currentMessages = [];
+let autoRefreshTimer = null;
+let lastRefreshTime = null;
+
+// ──────────────────────────────────────────────
+// Utils
+// ──────────────────────────────────────────────
+function relativeTime(ts) {
+  if (!ts) return '—';
+  const delta = Date.now() - new Date(ts).getTime();
+  const s = Math.floor(delta / 1000);
+  if (s < 60) return `${s}s ago`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return new Date(ts).toLocaleDateString();
+}
+
+function fmtTs(ts) {
+  if (!ts) return '';
+  return new Date(ts).toLocaleString(undefined, {
+    month: 'short', day: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit'
+  });
+}
+
+function fmtTokens(n) {
+  if (!n) return '';
+  if (n >= 1000000) return `${(n/1000000).toFixed(1)}M tok`;
+  if (n >= 1000) return `${(n/1000).toFixed(1)}K tok`;
+  return `${n} tok`;
+}
+
+function friendlyKey(key) {
+  return key
+    .replace(/^agent:(cto|ceo|main):/, '')
+    .replace(/^telegram:direct:/, '📱 ')
+    .replace(/^telegram:group:/, '👥 ')
+    .replace(/^discord:direct:/, '💬 discord ')
+    .replace(/^discord:channel:/, '#️⃣ ')
+    .replace(/^slack:direct:/, '💬 slack ')
+    .replace(/^subagent:/, '🤖 sub: ')
+    .replace(/^main$/, '🏠 main');
+}
+
+function agentFromKey(key) {
+  const m = key.match(/^agent:(cto|ceo|main):/);
+  return m ? m[1] : '?';
+}
+
+function truncate(s, n = 120) {
+  if (!s) return '';
+  const str = typeof s === 'string' ? s : JSON.stringify(s);
+  return str.length > n ? str.slice(0, n) + '…' : str;
+}
+
+function escape(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// ──────────────────────────────────────────────
+// API calls
+// ──────────────────────────────────────────────
+async function fetchSessions() {
+  const r = await fetch(`${API}/api/sessions`);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function fetchSession(agentId, sessionId) {
+  const r = await fetch(`${API}/api/session/${agentId}/${sessionId}`);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function fetchInterAgent() {
+  const r = await fetch(`${API}/api/convo/kaspar-mira`);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+// ──────────────────────────────────────────────
+// Sidebar rendering
+// ──────────────────────────────────────────────
+function renderSidebar() {
+  const search = document.getElementById('sidebar-search').value.toLowerCase();
+  const filterIA = document.getElementById('filter-inter-agent').checked;
+
+  let filtered = sessions.filter(s => {
+    if (filterIA && !s.hasInterAgent) return false;
+    if (search && !s.sessionKey.toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  const byAgent = {};
+  for (const s of filtered) {
+    if (!byAgent[s.agentId]) byAgent[s.agentId] = [];
+    byAgent[s.agentId].push(s);
+  }
+
+  const list = document.getElementById('session-list');
+  if (filtered.length === 0) {
+    list.innerHTML = '<div style="padding:16px; text-align:center; color:var(--text-2); font-size:12px;">No sessions found</div>';
+    return;
+  }
+
+  let html = '';
+  for (const agentId of Object.keys(byAgent).sort()) {
+    html += `<div class="agent-group">
+      <div class="agent-group-header">
+        <span class="agent-dot ${agentId}"></span>
+        ${escape(agentId.toUpperCase())}
+        <span style="color:var(--text-2); font-weight:400;">(${byAgent[agentId].length})</span>
+      </div>`;
+    for (const s of byAgent[agentId]) {
+      const isActive = currentSession && currentSession.sessionId === s.sessionId && currentSession.agentId === s.agentId;
+      const ts = s.updatedAt ? relativeTime(s.updatedAt) : '—';
+      const tokens = fmtTokens(s.totalTokens);
+      const iaFlag = s.hasInterAgent ? '<span class="badge inter-agent">🔗 IA</span>' : '';
+      const channelBadge = s.lastChannel ? `<span class="badge channel">${escape(s.lastChannel)}</span>` : '';
+
+      html += `<div class="session-item ${isActive ? 'active' : ''}"
+          data-agent="${escape(s.agentId)}"
+          data-session="${escape(s.sessionId)}"
+          data-key="${escape(s.sessionKey)}"
+          onclick="selectSession('${escape(s.agentId)}', '${escape(s.sessionId)}', '${escape(s.sessionKey)}')"
+        >
+        <div class="session-key">
+          ${escape(friendlyKey(s.sessionKey))}
+          ${iaFlag}
+        </div>
+        <div class="session-meta">
+          <span>${ts}</span>
+          ${tokens ? `<span>${tokens}</span>` : ''}
+          ${channelBadge}
+        </div>
+      </div>`;
+    }
+    html += '</div>';
+  }
+
+  list.innerHTML = html;
+}
+
+// ──────────────────────────────────────────────
+// Message rendering
+// ──────────────────────────────────────────────
+function renderContentBlock(block) {
+  if (block.type === 'text') {
+    return `<div class="text-block">${escape(block.text)}</div>`;
+  }
+
+  if (block.type === 'thinking') {
+    return `<div class="thinking-block collapsible">
+      <div class="collapsible-header thinking-header" onclick="toggleCollapsible(this)">
+        <span class="collapsible-arrow">▶</span>
+        💭 Thinking (${block.thinking ? block.thinking.length : 0} chars)
+      </div>
+      <div class="collapsible-body">${escape(block.thinking || '')}</div>
+    </div>`;
+  }
+
+  if (block.type === 'toolCall') {
+    const argsStr = typeof block.arguments === 'string'
+      ? block.arguments
+      : JSON.stringify(block.arguments, null, 2);
+    return `<div class="tool-call-block collapsible">
+      <div class="collapsible-header tool-call-header" onclick="toggleCollapsible(this)">
+        <span class="collapsible-arrow">▶</span>
+        🔧 <strong>${escape(block.name || 'tool')}</strong>
+        <span style="color:var(--text-2); font-size:10px; margin-left:4px;">${escape(truncate(argsStr, 60))}</span>
+      </div>
+      <div class="collapsible-body">${escape(argsStr)}</div>
+    </div>`;
+  }
+
+  if (block.type === 'toolResult') {
+    const content = block.content || block.output || block.result || '';
+    const contentStr = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
+    return `<div class="tool-call-block collapsible">
+      <div class="collapsible-header tool-result-header" onclick="toggleCollapsible(this)">
+        <span class="collapsible-arrow">▶</span>
+        📤 Result
+        <span style="color:var(--text-2); font-size:10px; margin-left:4px;">${escape(truncate(contentStr, 60))}</span>
+      </div>
+      <div class="collapsible-body">${escape(contentStr)}</div>
+    </div>`;
+  }
+
+  // Fallback: render as JSON
+  return `<div class="text-block" style="color:var(--text-2); font-size:11px; font-family:var(--font-mono);">${escape(JSON.stringify(block, null, 2))}</div>`;
+}
+
+function renderMessage(entry) {
+  if (entry.type !== 'message') return '';
+  const msg = entry.message;
+  if (!msg) return '';
+
+  const role = msg.role || 'unknown';
+  const ts = entry.timestamp || '';
+  const isInterAgent = msg.provenance && msg.provenance.kind === 'inter_session';
+  const filterIA = document.getElementById('filter-ia-thread').checked;
+  if (filterIA && !isInterAgent) return '';
+
+  const provenance = msg.provenance || {};
+  const wrapperClass = ['msg-wrapper', role, isInterAgent ? 'inter-agent' : ''].filter(Boolean).join(' ');
+
+  let roleLabel = role;
+  if (role === 'user') roleLabel = '👤 User';
+  else if (role === 'assistant') roleLabel = '🤖 Assistant';
+  else if (role === 'toolResult') roleLabel = '📤 Tool Result';
+
+  const model = msg.model ? `<span style="font-family:var(--font-mono)">${escape(msg.model)}</span>` : '';
+  const usageRow = msg.usage && (msg.usage.totalTokens || msg.usage.input || msg.usage.inputTokens) ? renderUsageChips(msg.usage) : '';
+  const usage = '';
+
+  let iaBadge = '';
+  if (isInterAgent) {
+    const src = provenance.sourceSessionKey || provenance.sourceChannel || 'unknown';
+    const tool = provenance.sourceTool ? ` via ${escape(provenance.sourceTool)}` : '';
+    iaBadge = `<span class="inter-agent-badge">📨 from ${escape(src)}${tool}</span>`;
+  }
+
+  // Render content blocks
+  const content = Array.isArray(msg.content) ? msg.content : [];
+  const blocksHtml = content.map(renderContentBlock).join('');
+
+  // For toolResult role, content might be a string or have special structure
+  let bodyHtml = blocksHtml;
+  if (!bodyHtml && msg.content) {
+    if (typeof msg.content === 'string') {
+      bodyHtml = `<div class="text-block">${escape(msg.content)}</div>`;
+    }
+  }
+
+  return `<div class="${wrapperClass}">
+    <div class="msg-role-label">
+      ${roleLabel}
+      ${model}
+      ${iaBadge}
+    </div>
+    <div class="msg-bubble">
+      <div class="msg-ts" title="${escape(ts)}">${fmtTs(ts)}</div>
+      ${bodyHtml || '<span style="color:var(--text-2); font-size:11px;">(empty)</span>'}
+    </div>
+    ${usageRow ? `<div style="padding:2px 0 0 4px;">${usageRow}</div>` : ''}
+  </div>`;
+}
+
+function renderMessages(messages) {
+  const container = document.getElementById('messages');
+  const filterIA = document.getElementById('filter-ia-thread').checked;
+
+  let filtered = messages.filter(e => e.type === 'message');
+  if (filterIA) {
+    filtered = filtered.filter(e => e.message && e.message.provenance && e.message.provenance.kind === 'inter_session');
+  }
+
+  if (filtered.length === 0) {
+    container.innerHTML = '<div style="text-align:center; padding:40px; color:var(--text-2); font-size:13px;">No messages to display</div>';
+    return;
+  }
+
+  // Group by date for dividers
+  let lastDate = null;
+  let html = '';
+  for (const entry of filtered) {
+    const d = entry.timestamp ? new Date(entry.timestamp).toLocaleDateString() : null;
+    if (d && d !== lastDate) {
+      html += `<div class="date-divider">${escape(d)}</div>`;
+      lastDate = d;
+    }
+    html += renderMessage(entry);
+  }
+  container.innerHTML = html;
+  requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
+}
+
+// ──────────────────────────────────────────────
+// Session selection
+// ──────────────────────────────────────────────
+async function selectSession(agentId, sessionId, sessionKey) {
+  currentSession = { agentId, sessionId, sessionKey };
+  renderSidebar(); // update active state
+
+  const header = document.getElementById('thread-header');
+  const messagesEl = document.getElementById('messages');
+  const emptyState = document.getElementById('empty-state');
+
+  header.style.display = '';
+  emptyState.style.display = 'none';
+  messagesEl.style.display = 'flex';
+  messagesEl.innerHTML = '<div style="text-align:center; padding:40px; color:var(--text-2);"><span class="loading-spinner"></span> Loading messages…</div>';
+
+  document.getElementById('thread-title').textContent = friendlyKey(sessionKey);
+  document.getElementById('thread-agent').textContent = `Agent: ${agentId}`;
+
+  try {
+    const messages = await fetchSession(agentId, sessionId);
+    currentMessages = messages;
+
+    // Count stats
+    const msgEntries = messages.filter(e => e.type === 'message');
+    let totalTok = 0;
+    let iaCount = 0;
+    for (const e of msgEntries) {
+      if (e.message && e.message.usage && e.message.usage.totalTokens) totalTok += e.message.usage.totalTokens;
+      if (e.message && e.message.provenance && e.message.provenance.kind === 'inter_session') iaCount++;
+    }
+
+    document.getElementById('thread-tokens').textContent = fmtTokens(totalTok) || '';
+    document.getElementById('thread-msg-count').textContent = `${msgEntries.length} messages${iaCount ? ` · ${iaCount} inter-agent` : ''}`;
+
+    renderMessages(messages);
+  } catch (e) {
+    messagesEl.innerHTML = `<div class="error-banner">Failed to load messages: ${escape(e.message)}</div>`;
+  }
+}
+
+// ──────────────────────────────────────────────
+// Inter-agent chat view
+// ──────────────────────────────────────────────
+
+// Resolve which "agent persona" sent a message
+// Returns: { id: 'kaspar'|'mira'|'unknown', name, emoji }
+function resolveAgent(entry) {
+  const direction = entry._direction; // 'inbound' | 'outbound'
+  const agentId = entry._agentId;    // 'cto' | 'ceo'
+
+  // outbound = assistant reply from that agent = that agent is the sender
+  if (direction === 'outbound') {
+    if (agentId === 'cto') return { id: 'kaspar', name: 'Kaspar', emoji: '⚙️' };
+    if (agentId === 'ceo') return { id: 'mira',   name: 'Mira',   emoji: '🌟' };
+  }
+  // inbound = received by this agent, so sender is the other one
+  if (direction === 'inbound') {
+    if (agentId === 'cto') return { id: 'mira',   name: 'Mira',   emoji: '🌟' };
+    if (agentId === 'ceo') return { id: 'kaspar', name: 'Kaspar', emoji: '⚙️' };
+  }
+
+  // Legacy fallback (old inter-agent format)
+  const prov = (entry.message && entry.message.provenance) || {};
+  const srcKey = prov.sourceSessionKey || '';
+  if (srcKey.includes(':cto:')) return { id: 'kaspar', name: 'Kaspar', emoji: '⚙️' };
+  if (srcKey.includes(':ceo:') || srcKey.startsWith('agent:main')) return { id: 'mira', name: 'Mira', emoji: '🌟' };
+  if (agentId === 'cto') return { id: 'mira',   name: 'Mira',   emoji: '🌟' };
+  if (agentId === 'ceo') return { id: 'kaspar', name: 'Kaspar', emoji: '⚙️' };
+  return { id: 'unknown', name: 'Unknown', emoji: '🤖' };
+}
+
+function extractText(content) {
+  let raw = '';
+  if (Array.isArray(content)) {
+    raw = content.filter(b => b.type === 'text').map(b => b.text).join('\n');
+  } else if (typeof content === 'string') {
+    raw = content;
+  }
+  // Strip leading timestamp prefix like "[Tue 2026-03-17 18:06 UTC] "
+  return raw.replace(/^\[[\w\s\-:]+UTC\]\s*/m, '').trim();
+}
+
+function friendlySession(sessionKey) {
+  if (!sessionKey) return null;
+  if (sessionKey.includes(':telegram:direct:')) return '📱 Telegram DM';
+  if (sessionKey.includes(':telegram:group:')) return '👥 Telegram Group';
+  if (sessionKey.includes(':webchat:') || sessionKey.includes(':main')) return '🌐 Webchat';
+  if (sessionKey.includes(':discord:direct:')) return '💬 Discord DM';
+  if (sessionKey.includes(':discord:channel:')) return '#️⃣ Discord';
+  if (sessionKey.includes(':slack:')) return '💬 Slack';
+  return friendlyKey(sessionKey);
+}
+
+let interAgentCache = null;
+
+// ──────────────────────────────────────────────
+// Usage chip renderer (matches /status format)
+// ──────────────────────────────────────────────
+function renderUsageChips(usage) {
+  if (!usage) return '';
+  const chips = [];
+
+  // Field names vary: some sessions use input/output, others inputTokens/outputTokens
+  const inp  = usage.input        ?? usage.inputTokens  ?? 0;
+  const out  = usage.output       ?? usage.outputTokens ?? 0;
+  const cr   = usage.cacheRead    ?? 0;
+  const cw   = usage.cacheWrite   ?? 0;
+  const tot  = usage.totalTokens  ?? 0;
+
+  if (inp > 0)  chips.push(`<span class="uc uc-in">↑${fmtTokens(inp)}</span>`);
+  if (out > 0)  chips.push(`<span class="uc uc-out">↓${fmtTokens(out)}</span>`);
+  if (cr  > 0)  chips.push(`<span class="uc uc-cr">R${fmtTokens(cr)}</span>`);
+  if (cw  > 0)  chips.push(`<span class="uc uc-cw">W${fmtTokens(cw)}</span>`);
+
+  // context % — 200k window
+  if (tot > 0) {
+    const pct = Math.round((tot / 200000) * 100);
+    const color = pct >= 80 ? '#f85149' : pct >= 50 ? '#f0b429' : 'var(--text-2)';
+    chips.push(`<span class="uc" style="color:${color}">${pct}%&nbsp;ctx</span>`);
+  }
+
+  // cost
+  const cost = usage.cost && usage.cost.total;
+  if (cost > 0) {
+    const costStr = cost < 0.01 ? `$${(cost * 1000).toFixed(2)}m` : `$${cost.toFixed(3)}`;
+    chips.push(`<span class="uc uc-cost">${escape(costStr)}</span>`);
+  }
+
+  if (!chips.length) return '';
+  return `<div class="usage-chips-row">${chips.join('')}</div>`;
+}
+
+async function loadInterAgentView() {
+  const countEl = document.getElementById('inter-agent-count');
+  const container = document.getElementById('inter-agent-messages');
+  countEl.className = 'loading-spinner';
+  countEl.textContent = '';
+
+  try {
+    const messages = await fetchInterAgent();
+    interAgentCache = messages;
+    countEl.className = '';
+    countEl.textContent = `${messages.length} messages`;
+    renderInterAgentChat(messages);
+  } catch (e) {
+    countEl.className = '';
+    countEl.textContent = 'Error';
+    container.innerHTML = `<div class="error-banner">Failed to load inter-agent messages: ${escape(e.message)}</div>`;
+  }
+}
+
+function renderInterAgentChat(messages) {
+  const container = document.getElementById('inter-agent-messages');
+
+  // Filter out system/announce messages (empty text, ANNOUNCE_SKIP, HEARTBEAT_OK, etc.)
+  const filtered = messages.filter(entry => {
+    const text = extractText(entry.message && entry.message.content).trim();
+    if (!text) return false;
+    if (/^(ANNOUNCE_SKIP|HEARTBEAT_OK|NO_REPLY)$/i.test(text)) return false;
+    if (/agent.to.agent announce step/i.test(text)) return false;
+    if (/^Read HEARTBEAT\.md/i.test(text)) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = '<div style="text-align:center; padding:60px; color:var(--text-2); font-size:13px;">No messages in this conversation yet</div>';
+    return;
+  }
+
+  let html = '';
+  let lastDate = null;
+
+  for (const entry of filtered) {
+    const agent = resolveAgent(entry);
+    const text = extractText(entry.message && entry.message.content);
+    const prov = (entry.message && entry.message.provenance) || {};
+    const ts = entry.timestamp ? new Date(entry.timestamp) : null;
+
+    // Date divider
+    const dateStr = ts ? ts.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) : null;
+    if (dateStr && dateStr !== lastDate) {
+      html += `<div class="chat-date-divider">${escape(dateStr)}</div>`;
+      lastDate = dateStr;
+    }
+
+    const timeStr = ts ? ts.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
+    const sessionRef = entry._agentId && entry._sessionId
+      ? `<span class="ia-session-link" onclick="switchToSession('${escape(entry._agentId)}', '${escape(entry._sessionId)}', '${escape(entry._sessionKey || '')}')">${escape(friendlySession(entry._sessionKey) || entry._agentId)}</span>`
+      : '';
+
+    // Thinking blocks
+    const content = (entry.message && entry.message.content) || [];
+    const thinkingBlocks = Array.isArray(content)
+      ? content.filter(b => b.type === 'thinking' && b.thinking)
+      : [];
+    let thinkingInline = '';
+    if (thinkingBlocks.length > 0) {
+      const combined = thinkingBlocks.map(b => b.thinking).join('\n\n---\n\n');
+      thinkingInline = `<div class="collapsible chat-thinking-inline">
+        <div class="collapsible-header thinking-header" onclick="toggleCollapsible(this)">
+          <span class="collapsible-arrow">▶</span>
+          💭 <span style="font-size:10px;">${combined.length} chars</span>
+        </div>
+        <div class="collapsible-body">${escape(combined)}</div>
+      </div>`;
+    }
+
+    // Token usage
+    const usage = entry.message && entry.message.usage;
+    const usageInline = usage && (usage.totalTokens || usage.input) ? renderUsageChips(usage) : '';
+
+    html += `<div class="chat-msg">
+      <div class="chat-msg-header">
+        <span class="chat-avatar">${agent.emoji}</span>
+        <span class="chat-sender-name ${agent.id}">${escape(agent.name)}</span>
+        <span class="chat-ts">${escape(timeStr)}</span>
+        ${thinkingInline}
+        ${usageInline}
+      </div>
+      <div class="chat-bubble ${agent.id}">${escape(text)}</div>
+      ${sessionRef ? `<div class="chat-session-ref" style="margin-top:4px;">in ${sessionRef}</div>` : ''}
+    </div>`;
+  }
+
+  container.innerHTML = html;
+  // Autoscroll — defer one frame so DOM has painted
+  requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
+}
+
+function switchToSession(agentId, sessionId, sessionKey) {
+  // Switch to sessions tab, then select
+  setTab('sessions');
+  selectSession(agentId, sessionId, sessionKey);
+}
+
+// ──────────────────────────────────────────────
+// Load sessions
+// ──────────────────────────────────────────────
+async function loadSessions() {
+  const list = document.getElementById('session-list');
+  const status = document.getElementById('refresh-status');
+  status.textContent = '⟳';
+
+  try {
+    sessions = await fetchSessions();
+    lastRefreshTime = Date.now();
+    status.textContent = `Updated ${relativeTime(lastRefreshTime)}`;
+    renderSidebar();
+
+    // Re-render current thread if open
+    if (currentSession) {
+      const found = sessions.find(
+        s => s.agentId === currentSession.agentId && s.sessionId === currentSession.sessionId
+      );
+      if (found) {
+        // Silently refresh messages
+        try {
+          const messages = await fetchSession(currentSession.agentId, currentSession.sessionId);
+          currentMessages = messages;
+          renderMessages(messages);
+        } catch (_) {}
+      }
+    }
+  } catch (e) {
+    list.innerHTML = `<div class="error-banner">Failed to load sessions: ${escape(e.message)}</div>`;
+    status.textContent = '✗ Error';
+  }
+}
+
+// ──────────────────────────────────────────────
+// Tab switching
+// ──────────────────────────────────────────────
+function setTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+
+  if (name === 'sessions') {
+    document.getElementById('sessions-view').classList.add('active');
+    document.getElementById('sidebar').style.display = '';
+    document.getElementById('resizer').style.display = '';
+  } else if (name === 'inter-agent') {
+    document.getElementById('inter-agent-view').classList.add('active');
+    document.getElementById('sidebar').style.display = 'none';
+    document.getElementById('resizer').style.display = 'none';
+    loadInterAgentView();
+  }
+
+}
+
+// ──────────────────────────────────────────────
+// Collapsible toggle
+// ──────────────────────────────────────────────
+function toggleCollapsible(header) {
+  const parent = header.closest('.collapsible');
+  parent.classList.toggle('open');
+}
+
+// ──────────────────────────────────────────────
+// Auto-refresh
+// ──────────────────────────────────────────────
+function setupAutoRefresh() {
+  const checkbox = document.getElementById('auto-refresh');
+  checkbox.addEventListener('change', () => {
+    if (checkbox.checked) {
+      autoRefreshTimer = setInterval(() => {
+        loadSessions();
+        // Also refresh inter-agent if on that tab
+        const iaView = document.getElementById('inter-agent-view');
+        if (iaView.classList.contains('active')) loadInterAgentView();
+      }, 10000);
+    } else {
+      clearInterval(autoRefreshTimer);
+    }
+  });
+}
+
+// ──────────────────────────────────────────────
+// Sidebar resizer
+// ──────────────────────────────────────────────
+function setupResizer() {
+  const resizer = document.getElementById('resizer');
+  const sidebar = document.getElementById('sidebar');
+  let dragging = false;
+  let startX, startWidth;
+
+  resizer.addEventListener('mousedown', e => {
+    dragging = true;
+    startX = e.clientX;
+    startWidth = sidebar.offsetWidth;
+    resizer.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const delta = e.clientX - startX;
+    const newWidth = Math.max(180, Math.min(500, startWidth + delta));
+    sidebar.style.width = `${newWidth}px`;
+  });
+
+  document.addEventListener('mouseup', () => {
+    dragging = false;
+    resizer.classList.remove('dragging');
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  });
+}
+
+// ──────────────────────────────────────────────
+// Init
+// ──────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  // Tab switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => setTab(btn.dataset.tab));
+  });
+
+  // Refresh button
+  document.getElementById('refresh-btn').addEventListener('click', loadSessions);
+
+  // Search
+  document.getElementById('sidebar-search').addEventListener('input', renderSidebar);
+
+  // Filters
+  document.getElementById('filter-inter-agent').addEventListener('change', renderSidebar);
+  document.getElementById('filter-ia-thread').addEventListener('change', () => {
+    if (currentMessages.length) renderMessages(currentMessages);
+  });
+
+  setupAutoRefresh();
+  setupResizer();
+
+  // Convo filter (re-renders cached messages without re-fetching)
+  document.getElementById('convo-filter').addEventListener('change', () => {
+    if (interAgentCache) renderInterAgentChat(interAgentCache);
+  });
+
+  // Initial load
+  loadSessions();
+});
+</script>
+</body>
+</html>
