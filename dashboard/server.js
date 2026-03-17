@@ -197,7 +197,7 @@ const router = async (req, res) => {
           entry.message.provenance.kind === 'inter_session'
         ) {
           // This is an inbound inter-agent message — add it
-          result.push({ ...entry, _agentId: target.agentId, _sessionKey: target.sessionKey, _direction: 'inbound' });
+          result.push({ ...entry, _agentId: target.agentId, _sessionKey: target.sessionKey, _sessionId: session.sessionId, _direction: 'inbound' });
 
               // Find the next assistant message in this session (the reply)
           let j = i + 1;
@@ -210,7 +210,7 @@ const router = async (req, res) => {
                 ? content.some(b => b.type === 'text' && b.text && b.text.trim())
                 : typeof content === 'string' && content.trim();
               if (hasText) {
-                result.push({ ...next, _agentId: target.agentId, _sessionKey: target.sessionKey, _direction: 'outbound' });
+                result.push({ ...next, _agentId: target.agentId, _sessionKey: target.sessionKey, _sessionId: session.sessionId, _direction: 'outbound' });
                 break;
               }
             }
