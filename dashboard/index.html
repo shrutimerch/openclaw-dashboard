@@ -1,104 +1,40 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OpenClaw Dashboard</title>
-<link rel="stylesheet" href="/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crux Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-
-<!-- TOP BAR -->
-<div id="topbar">
-  <div class="logo">
-    <span class="claw">🦞</span>
-    <span>OpenClaw Dashboard</span>
-  </div>
-
-  <div class="tab-bar">
-    <button class="tab-btn active" data-tab="sessions">Sessions</button>
-    <button class="tab-btn" data-tab="inter-agent">📨 Agent-to-Agent</button>
-  </div>
-
-  <div class="topbar-controls">
-    <label class="toggle-label">
-      <input type="checkbox" id="filter-inter-agent">
-      Show inter-agent only
-    </label>
-    <label class="toggle-label">
-      <input type="checkbox" id="auto-refresh">
-      Auto-refresh
-    </label>
-    <span id="refresh-status"></span>
-    <button class="refresh-btn" id="refresh-btn">↻ Refresh</button>
-  </div>
-</div>
-
-<!-- MAIN -->
-<div id="main">
-
-  <!-- SIDEBAR -->
-  <div id="sidebar">
-    <div id="sidebar-header">
-      <input type="text" id="sidebar-search" placeholder="Search sessions…">
+  <div id="header">
+    <div id="title">⚙️ Crux Dashboard</div>
+    <div id="tab-bar">
+      <button class="tab active" data-tab="chat">💬 Inter-agent chat</button>
+      <button class="tab" data-tab="docs">📄 Shared docs</button>
     </div>
-    <div id="session-list">
-      <div style="padding: 20px; text-align:center; color: var(--text-2); font-size:12px;">
-        <span class="loading-spinner"></span> Loading sessions…
+    <div id="header-controls">
+      <label class="toggle-label" id="auto-refresh-label">
+        <input type="checkbox" id="auto-refresh"> Auto-refresh
+      </label>
+      <span id="refresh-status"></span>
+      <button id="refresh-btn">↻</button>
+    </div>
+  </div>
+
+  <div id="pane-chat" class="pane active">
+    <div id="chat"></div>
+  </div>
+
+  <div id="pane-docs" class="pane hidden">
+    <div id="docs-layout">
+      <div id="docs-sidebar"></div>
+      <div id="docs-content">
+        <div id="docs-placeholder">← Select a doc to read it</div>
       </div>
     </div>
   </div>
 
-  <div id="resizer"></div>
-
-  <!-- CONTENT -->
-  <div id="content">
-
-    <!-- SESSIONS VIEW -->
-    <div class="view active" id="sessions-view">
-      <div id="thread-header" style="display:none">
-        <div id="thread-title">—</div>
-        <div id="thread-meta">
-          <span id="thread-agent"></span>
-          <span id="thread-tokens"></span>
-          <span id="thread-msg-count"></span>
-          <label class="toggle-label" id="thread-filter">
-            <input type="checkbox" id="filter-ia-thread">
-            Inter-agent only
-          </label>
-        </div>
-      </div>
-
-      <div id="empty-state">
-        <div class="empty-icon">🦞</div>
-        <p>Select a session to view messages</p>
-      </div>
-
-      <div id="messages" style="display:none"></div>
-    </div>
-
-    <!-- INTER-AGENT VIEW -->
-    <div class="view" id="inter-agent-view">
-      <div id="inter-agent-header">
-        <h2>💬 Agent-to-Agent</h2>
-        <span id="inter-agent-count" class="loading-spinner"></span>
-        <div class="convo-filter-label">
-          Conversation:
-          <select id="convo-filter">
-            <option value="kaspar-mira">⚙️ Kaspar ↔ 🌟 Mira</option>
-          </select>
-        </div>
-      </div>
-      <div id="inter-agent-messages">
-        <div style="text-align:center; color: var(--text-2); font-size:12px; padding:40px;">
-          <span class="loading-spinner"></span> Loading…
-        </div>
-      </div>
-    </div>
-
-  </div>
-</div>
-
-<script src="/app.js"></script>
+  <script src="/app.js"></script>
 </body>
 </html>
