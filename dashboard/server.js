@@ -107,6 +107,22 @@ const router = async (req, res) => {
     return;
   }
 
+  // Serve static assets
+  const staticFiles = {
+    '/style.css': { file: path.join(__dirname, 'style.css'), mime: 'text/css; charset=utf-8' },
+    '/app.js':    { file: path.join(__dirname, 'app.js'),    mime: 'application/javascript; charset=utf-8' },
+  };
+  if (staticFiles[pathname]) {
+    try {
+      const content = fs.readFileSync(staticFiles[pathname].file, 'utf8');
+      res.writeHead(200, { 'Content-Type': staticFiles[pathname].mime });
+      res.end(content);
+    } catch (e) {
+      sendError(res, `${pathname} not found`, 404);
+    }
+    return;
+  }
+
   // Serve dashboard HTML
   if (pathname === '/' || pathname === '/index.html') {
     try {
