@@ -351,6 +351,19 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname === '/api/backlog') {
+    const backlogPath = path.join(SHARED_DOCS, 'BACKLOG.json');
+    try {
+      const content = fs.readFileSync(backlogPath, 'utf8');
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(content);
+    } catch {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ tasks: [] }));
+    }
+    return;
+  }
+
   if (url.pathname === '/api/doc') {
     const relPath = url.searchParams.get('path') || '';
     // Security: no path traversal

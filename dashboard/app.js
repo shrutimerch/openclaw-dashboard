@@ -73,6 +73,7 @@ function setupTabs() {
 
       if (target === 'docs') loadDocsList();
       if (target === 'telegram') loadTelegramConvo('cto', true);
+      if (target === 'backlog') loadBacklog();
     });
   });
 }
@@ -220,7 +221,7 @@ async function loadTelegramConvo(agent, initial = false) {
 let docsLoaded = false;
 
 async function loadDocsList() {
-  if (docsLoaded) return;
+  if (docsLoaded) return Promise.resolve();
   docsLoaded = true;
 
   const sidebar = document.getElementById('docs-sidebar');
@@ -320,6 +321,79 @@ function renderMarkdown(md) {
   html = html.replace(/\n/g, ' ');
 
   return html;
+}
+
+// ── Backlog tab ───────────────────────────────────────────────────────────────
+
+const STATUS_CONFIG = {
+  'drafting':          { color: '#888',    label: 'Drafting' },
+  'awaiting approval': { color: '#f0ad4e', label: 'Awaiting Approval' },
+  'approved':          { color: '#5b9bd5', label: 'Approved' },
+  'in progress':       { color: '#e8874a', label: 'In Progress' },
+  'in review':         { color: '#9b59b6', label: 'In Review' },
+  'done':              { color: '#27ae60', label: 'Done' },
+};
+
+async function loadBacklog() {
+  const list = document.getElementById('backlog-list');
+  list.innerHTML = '<div class="docs-loading">Loading…</div>';
+
+  const res = await fetch('/api/backlog');
+  if (!res.ok) { list.innerHTML = '<div class="docs-loading">Error loading backlog</div>'; return; }
+
+  const data = await res.json();
+  const tasks = data.tasks || [];
+
+  if (!tasks.length) { list.innerHTML = '<div class="docs-loading">No tasks yet.</div>'; return; }
+
+  // Sort: in-progress first, then by id desc
+  const statusOrder = { 'in progress': 0, 'in review': 1, 'approved': 2, 'awaiting approval': 3, 'drafting': 4, 'done': 5 };
+  const sorted = [...tasks].sort((a, b) => {
+    const so = (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9);
+    if (so !== 0) return so;
+    return b.id.localeCompare(a.id);
+  });
+
+  let html = '';
+  for (const task of sorted) {
+    const cfg = STATUS_CONFIG[task.status] || { color: '#888', label: task.status };
+    const hasPrd = task.prd ? true : false;
+    html += `<div class="backlog-card">
+      <div class="backlog-card-header">
+        <span class="task-id">#${escape(task.id)}</span>
+        <span class="task-title">${escape(task.title)}</span>
+        <span class="status-badge" style="background:${cfg.color}">${escape(cfg.label)}</span>
+      </div>
+      ${task.notes ? `<div class="task-notes">${escape(task.notes)}</div>` : ''}
+      ${hasPrd ? `<div class="prd-link-row"><a class="prd-link" href="#" data-prd="${escape(task.prd)}">📄 View PRD</a></div>` : ''}
+    </div>`;
+  }
+
+  list.innerHTML = html;
+
+  // Wire up PRD links → open in docs pane
+  list.querySelectorAll('.prd-link').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      const prdPath = a.dataset.prd;
+      // Switch to docs tab
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      const docsTab = document.querySelector('.tab[data-tab="docs"]');
+      if (docsTab) docsTab.classList.add('active');
+      document.querySelectorAll('.pane').forEach(p => p.classList.add('hidden'));
+      document.getElementById('pane-docs').classList.remove('hidden');
+      // Load the doc (loadDocsList first to populate sidebar)
+      loadDocsList().then(() => {
+        // Highlight the item in sidebar if present
+        const item = document.querySelector(`.docs-item[data-path="${CSS.escape(prdPath)}"]`);
+        if (item) {
+          document.querySelectorAll('.docs-item').forEach(el => el.classList.remove('active'));
+          item.classList.add('active');
+        }
+        loadDoc(prdPath);
+      });
+    });
+  });
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────

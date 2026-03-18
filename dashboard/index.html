@@ -13,6 +13,7 @@
       <button class="tab active" data-tab="chat">💬 Inter-agent chat</button>
       <button class="tab" data-tab="telegram">📱 Telegram</button>
       <button class="tab" data-tab="docs">📄 Shared docs</button>
+      <button class="tab" data-tab="backlog">📋 Backlog</button>
     </div>
     <div id="header-controls">
       <label class="toggle-label" id="auto-refresh-label">
@@ -42,6 +43,10 @@
         <div id="docs-placeholder">← Select a doc to read it</div>
       </div>
     </div>
+  </div>
+
+  <div id="pane-backlog" class="pane hidden">
+    <div id="backlog-list"></div>
   </div>
 
   <script src="/app.js"></script>

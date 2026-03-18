@@ -320,3 +320,87 @@ details[open].thinking summary::before { content: '▼'; }
   word-break: break-word;
   line-height: 1.5;
 }
+
+/* ── Backlog tab ─────────────────────────────────────────────────────────── */
+#backlog-list {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  max-width: 800px;
+}
+
+.backlog-card {
+  background: #161b22;
+  border: 1px solid #21262d;
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.15s;
+}
+
+.backlog-card:hover {
+  border-color: #30363d;
+}
+
+.backlog-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.task-id {
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 11px;
+  color: #8b949e;
+  background: #21262d;
+  padding: 2px 7px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.task-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #e6edf3;
+  flex: 1;
+}
+
+.status-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  padding: 3px 9px;
+  border-radius: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+
+.task-notes {
+  font-size: 13px;
+  color: #8b949e;
+  line-height: 1.5;
+}
+
+.prd-link-row {
+  margin-top: 2px;
+}
+
+.prd-link {
+  font-size: 12px;
+  color: #58a6ff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.prd-link:hover {
+  text-decoration: underline;
+  color: #79c0ff;
+}
