@@ -73,6 +73,7 @@ function setupTabs() {
 
       if (target === 'docs') loadDocsList();
       if (target === 'telegram') loadTelegramConvo('cto', true);
+      if (target === 'backlog') loadBacklog();
     });
   });
 }
@@ -220,7 +221,7 @@ async function loadTelegramConvo(agent, initial = false) {
 let docsLoaded = false;
 
 async function loadDocsList() {
-  if (docsLoaded) return;
+  if (docsLoaded) return Promise.resolve();
   docsLoaded = true;
 
   const sidebar = document.getElementById('docs-sidebar');
@@ -320,6 +321,232 @@ function renderMarkdown(md) {
   html = html.replace(/\n/g, ' ');
 
   return html;
+}
+
+// ── Backlog tab ───────────────────────────────────────────────────────────────
+
+const STATUS_CONFIG = {
+  'drafting':          { color: '#888',    label: 'Drafting' },
+  'awaiting approval': { color: '#f0ad4e', label: 'Awaiting Approval' },
+  'approved':          { color: '#5b9bd5', label: 'Approved' },
+  'in progress':       { color: '#e8874a', label: 'In Progress' },
+  'in review':         { color: '#9b59b6', label: 'In Review' },
+  'done':              { color: '#27ae60', label: 'Done' },
+};
+
+let backlogData = { tasks: [], completed: [] };
+let activeBacklogFilter = 'all';
+
+async function loadBacklog() {
+  const list = document.getElementById('backlog-list');
+  list.innerHTML = '<div class="docs-loading">Loading…</div>';
+
+  const res = await fetch('/api/backlog');
+  if (!res.ok) { list.innerHTML = '<div class="docs-loading">Error loading backlog</div>'; return; }
+
+  backlogData = await res.json();
+  backlogData.tasks = backlogData.tasks || [];
+  backlogData.completed = backlogData.completed || [];
+
+  renderBacklogFilters();
+  renderBacklogList();
+}
+
+function renderBacklogFilters() {
+  const filtersEl = document.getElementById('backlog-filters');
+  const allTasks = [...backlogData.tasks, ...backlogData.completed];
+
+  const counts = {};
+  for (const t of allTasks) counts[t.status] = (counts[t.status] || 0) + 1;
+
+  const filterOptions = [{ key: 'all', label: 'All', count: allTasks.length }];
+  const statusOrder = ['in progress', 'in review', 'approved', 'awaiting approval', 'drafting', 'done'];
+  for (const s of statusOrder) {
+    if (counts[s]) {
+      const cfg = STATUS_CONFIG[s] || { label: s, color: '#888' };
+      filterOptions.push({ key: s, label: cfg.label, count: counts[s], color: cfg.color });
+    }
+  }
+
+  let html = '';
+  for (const f of filterOptions) {
+    const active = activeBacklogFilter === f.key ? ' filter-active' : '';
+    const dot = f.color ? `<span class="filter-dot" style="background:${f.color}"></span>` : '';
+    html += `<button class="filter-pill${active}" data-filter="${escape(f.key)}">${dot}${escape(f.label)} <span class="filter-count">${f.count}</span></button>`;
+  }
+
+  filtersEl.innerHTML = html;
+
+  filtersEl.querySelectorAll('.filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeBacklogFilter = btn.dataset.filter;
+      filtersEl.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('filter-active'));
+      btn.classList.add('filter-active');
+      renderBacklogList();
+    });
+  });
+}
+
+function renderBacklogList() {
+  const list = document.getElementById('backlog-list');
+  const allTasks = [...backlogData.tasks, ...backlogData.completed];
+
+  const filtered = activeBacklogFilter === 'all'
+    ? allTasks
+    : allTasks.filter(t => t.status === activeBacklogFilter);
+
+  if (!filtered.length) {
+    list.innerHTML = '<div class="docs-loading">No tasks match this filter.</div>';
+    return;
+  }
+
+  const statusOrder = { 'in progress': 0, 'in review': 1, 'approved': 2, 'awaiting approval': 3, 'drafting': 4, 'done': 5 };
+  const sorted = [...filtered].sort((a, b) => {
+    const so = (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9);
+    if (so !== 0) return so;
+    return b.id.localeCompare(a.id);
+  });
+
+  const OWNER_CONFIG = {
+    kaspar:  { label: '⚙️ Kaspar', cls: 'owner-kaspar' },
+    mira:    { label: '🌟 Mira',   cls: 'owner-mira' },
+    shruti:  { label: '👤 Shruti', cls: 'owner-shruti' },
+  };
+
+  function renderCard(task) {
+    const cfg = STATUS_CONFIG[task.status] || { color: '#888', label: task.status };
+    const faded = task.status === 'done' ? ' faded' : '';
+    const ownerCfg = task.owner ? OWNER_CONFIG[task.owner] : null;
+    const ownerHtml = ownerCfg
+      ? `<span class="owner-chip ${ownerCfg.cls}">${ownerCfg.label}</span>`
+      : '';
+    const prHtml = task.pr
+      ? `<a class="pr-link" href="${escape(task.pr)}" target="_blank">🔗 PR</a>`
+      : '';
+    return `<div class="backlog-card${faded}">
+      <div class="backlog-card-header">
+        <span class="task-id">#${escape(task.id)}</span>
+        <span class="task-title">${escape(task.title)}</span>
+        <span class="status-badge" style="background:${cfg.color}">${escape(cfg.label)}</span>
+      </div>
+      ${ownerHtml || prHtml ? `<div class="task-meta-row">${ownerHtml}${prHtml}</div>` : ''}
+      ${task.notes ? `<div class="task-notes">${escape(task.notes)}</div>` : ''}
+      ${task.prd ? `<div class="prd-link-row"><a class="prd-link" href="#" data-prd="${escape(task.prd)}">📄 View PRD</a></div>` : ''}
+      ${task.status === 'awaiting approval' ? `<div class="approve-row"><button class="approve-btn" data-id="${escape(task.id)}">✅ Approve</button></div>` : ''}
+    </div>`;
+  }
+
+  list.innerHTML = sorted.map(renderCard).join('');
+
+  list.querySelectorAll('.prd-link').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      const prdPath = a.dataset.prd;
+      list.querySelectorAll('.backlog-card').forEach(c => c.classList.remove('active'));
+      a.closest('.backlog-card').classList.add('active');
+      loadBacklogPrd(a.dataset.prd);
+    });
+  });
+
+  list.querySelectorAll('.approve-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = 'Approving…';
+      const res = await fetch('/api/backlog/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: btn.dataset.id, status: 'approved' }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        backlogData.tasks = data.tasks;
+        backlogData.completed = data.completed;
+        renderBacklogFilters();
+        renderBacklogList();
+      }
+    });
+  });
+}
+
+let currentPrdPath = null;
+
+async function loadBacklogPrd(relPath) {
+  currentPrdPath = relPath;
+  const panel = document.getElementById('backlog-prd-panel');
+  panel.innerHTML = '<div class="docs-loading">Loading…</div>';
+
+  const res = await fetch(`/api/doc?path=${encodeURIComponent(relPath)}`);
+  if (!res.ok) { panel.innerHTML = '<div class="docs-loading">PRD not found.</div>'; return; }
+
+  const text = await res.text();
+  renderPrdView(relPath, text);
+}
+
+function renderPrdView(relPath, text) {
+  const panel = document.getElementById('backlog-prd-panel');
+  const filename = relPath.split('/').pop().replace(/\.md$/, '');
+  panel.innerHTML = `
+    <div class="backlog-prd-header">
+      <span>${escape(filename)}</span>
+      <button class="prd-edit-btn" id="prd-edit-btn">✏️ Edit</button>
+    </div>
+    <div id="prd-view-body" class="docs-body">${renderMarkdown(text)}</div>
+    <textarea id="prd-edit-body" class="prd-editor hidden">${escape(text)}</textarea>
+    <div id="prd-save-row" class="prd-save-row hidden">
+      <button id="prd-save-btn" class="prd-save-btn">💾 Save</button>
+      <button id="prd-cancel-btn" class="prd-cancel-btn">Cancel</button>
+      <span id="prd-save-status" class="prd-save-status"></span>
+    </div>
+  `;
+
+  const editBtn = panel.querySelector('#prd-edit-btn');
+  const viewBody = panel.querySelector('#prd-view-body');
+  const editBody = panel.querySelector('#prd-edit-body');
+  const saveRow = panel.querySelector('#prd-save-row');
+  const saveBtn = panel.querySelector('#prd-save-btn');
+  const cancelBtn = panel.querySelector('#prd-cancel-btn');
+  const saveStatus = panel.querySelector('#prd-save-status');
+
+  editBtn.addEventListener('click', () => {
+    viewBody.classList.add('hidden');
+    editBody.classList.remove('hidden');
+    saveRow.classList.remove('hidden');
+    editBtn.classList.add('hidden');
+    editBody.focus();
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    viewBody.classList.remove('hidden');
+    editBody.classList.add('hidden');
+    saveRow.classList.add('hidden');
+    editBtn.classList.remove('hidden');
+  });
+
+  saveBtn.addEventListener('click', async () => {
+    saveBtn.disabled = true;
+    saveStatus.textContent = 'Saving…';
+    const newText = editBody.value;
+    const res = await fetch(`/api/doc?path=${encodeURIComponent(relPath)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      body: newText,
+    });
+    if (res.ok) {
+      saveStatus.textContent = '✓ Saved';
+      saveBtn.disabled = false;
+      setTimeout(() => {
+        viewBody.innerHTML = renderMarkdown(newText);
+        viewBody.classList.remove('hidden');
+        editBody.classList.add('hidden');
+        saveRow.classList.add('hidden');
+        editBtn.classList.remove('hidden');
+        saveStatus.textContent = '';
+      }, 800);
+    } else {
+      saveStatus.textContent = '❌ Save failed';
+      saveBtn.disabled = false;
+    }
+  });
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────

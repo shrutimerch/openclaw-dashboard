@@ -13,6 +13,7 @@
       <button class="tab active" data-tab="chat">💬 Inter-agent chat</button>
       <button class="tab" data-tab="telegram">📱 Telegram</button>
       <button class="tab" data-tab="docs">📄 Shared docs</button>
+      <button class="tab" data-tab="backlog">📋 Backlog</button>
     </div>
     <div id="header-controls">
       <label class="toggle-label" id="auto-refresh-label">
@@ -40,6 +41,18 @@
       <div id="docs-sidebar"></div>
       <div id="docs-content">
         <div id="docs-placeholder">← Select a doc to read it</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pane-backlog" class="pane hidden">
+    <div id="backlog-layout">
+      <div id="backlog-sidebar">
+        <div id="backlog-filters"></div>
+        <div id="backlog-list"></div>
+      </div>
+      <div id="backlog-prd-panel">
+        <div id="backlog-prd-placeholder">← Click "View PRD" to read it here</div>
       </div>
     </div>
   </div>

@@ -351,9 +351,24 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (url.pathname === '/api/doc') {
+  if (url.pathname === '/api/backlog') {
+    const backlogPath = path.join(SHARED_DOCS, 'crux/BACKLOG.json');
+    const completedPath = path.join(SHARED_DOCS, 'crux/COMPLETED.json');
+    try {
+      const backlog = JSON.parse(fs.readFileSync(backlogPath, 'utf8'));
+      let completed = { tasks: [] };
+      try { completed = JSON.parse(fs.readFileSync(completedPath, 'utf8')); } catch {}
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ tasks: backlog.tasks, completed: completed.tasks }));
+    } catch {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ tasks: [], completed: [] }));
+    }
+    return;
+  }
+
+  if (url.pathname === '/api/doc' && req.method === 'GET') {
     const relPath = url.searchParams.get('path') || '';
-    // Security: no path traversal
     const safe = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '');
     const full = path.join(SHARED_DOCS, safe);
     if (!full.startsWith(SHARED_DOCS)) { res.writeHead(403); res.end('Forbidden'); return; }
@@ -364,6 +379,75 @@ const server = http.createServer(async (req, res) => {
     } catch {
       res.writeHead(404); res.end('Not found');
     }
+    return;
+  }
+
+  if (url.pathname === '/api/doc' && req.method === 'POST') {
+    const relPath = url.searchParams.get('path') || '';
+    const safe = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '');
+    const full = path.join(SHARED_DOCS, safe);
+    if (!full.startsWith(SHARED_DOCS) || !full.endsWith('.md')) { res.writeHead(403); res.end('Forbidden'); return; }
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      try {
+        fs.writeFileSync(full, body, 'utf8');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+      } catch (e) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: e.message }));
+      }
+    });
+    return;
+  }
+
+  if (url.pathname === '/api/backlog/update' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      try {
+        const { id, status } = JSON.parse(body);
+        if (!id || !status) { res.writeHead(400); res.end('Missing id or status'); return; }
+
+        const backlogPath = path.join(SHARED_DOCS, 'crux/BACKLOG.json');
+        const completedPath = path.join(SHARED_DOCS, 'crux/COMPLETED.json');
+        const backlog = JSON.parse(fs.readFileSync(backlogPath, 'utf8'));
+        const completed = JSON.parse(fs.readFileSync(completedPath, 'utf8'));
+
+        if (status === 'done') {
+          // Move from backlog → completed
+          const idx = backlog.tasks.findIndex(t => t.id === id);
+          if (idx !== -1) {
+            const [task] = backlog.tasks.splice(idx, 1);
+            task.status = 'done';
+            completed.tasks.unshift(task);
+            fs.writeFileSync(backlogPath, JSON.stringify(backlog, null, 2) + '\n', 'utf8');
+            fs.writeFileSync(completedPath, JSON.stringify(completed, null, 2) + '\n', 'utf8');
+          }
+        } else {
+          // Update status in backlog
+          const task = backlog.tasks.find(t => t.id === id);
+          if (task) {
+            task.status = status;
+            // Auto-assign owner based on status
+            if (status === 'approved') task.owner = 'kaspar';
+            if (status === 'in progress') task.owner = 'kaspar';
+            if (status === 'in review') task.owner = 'mira';
+            fs.writeFileSync(backlogPath, JSON.stringify(backlog, null, 2) + '\n', 'utf8');
+          }
+        }
+
+        // Return fresh data
+        const freshBacklog = JSON.parse(fs.readFileSync(backlogPath, 'utf8'));
+        const freshCompleted = JSON.parse(fs.readFileSync(completedPath, 'utf8'));
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, tasks: freshBacklog.tasks, completed: freshCompleted.tasks }));
+      } catch (e) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: e.message }));
+      }
+    });
     return;
   }
 
