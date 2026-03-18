@@ -407,15 +407,29 @@ function renderBacklogList() {
     return b.id.localeCompare(a.id);
   });
 
+  const OWNER_CONFIG = {
+    kaspar:  { label: '⚙️ Kaspar', cls: 'owner-kaspar' },
+    mira:    { label: '🌟 Mira',   cls: 'owner-mira' },
+    shruti:  { label: '👤 Shruti', cls: 'owner-shruti' },
+  };
+
   function renderCard(task) {
     const cfg = STATUS_CONFIG[task.status] || { color: '#888', label: task.status };
     const faded = task.status === 'done' ? ' faded' : '';
+    const ownerCfg = task.owner ? OWNER_CONFIG[task.owner] : null;
+    const ownerHtml = ownerCfg
+      ? `<span class="owner-chip ${ownerCfg.cls}">${ownerCfg.label}</span>`
+      : '';
+    const prHtml = task.pr
+      ? `<a class="pr-link" href="${escape(task.pr)}" target="_blank">🔗 PR</a>`
+      : '';
     return `<div class="backlog-card${faded}">
       <div class="backlog-card-header">
         <span class="task-id">#${escape(task.id)}</span>
         <span class="task-title">${escape(task.title)}</span>
         <span class="status-badge" style="background:${cfg.color}">${escape(cfg.label)}</span>
       </div>
+      ${ownerHtml || prHtml ? `<div class="task-meta-row">${ownerHtml}${prHtml}</div>` : ''}
       ${task.notes ? `<div class="task-notes">${escape(task.notes)}</div>` : ''}
       ${task.prd ? `<div class="prd-link-row"><a class="prd-link" href="#" data-prd="${escape(task.prd)}">📄 View PRD</a></div>` : ''}
     </div>`;
