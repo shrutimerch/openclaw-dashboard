@@ -432,6 +432,7 @@ function renderBacklogList() {
       ${ownerHtml || prHtml ? `<div class="task-meta-row">${ownerHtml}${prHtml}</div>` : ''}
       ${task.notes ? `<div class="task-notes">${escape(task.notes)}</div>` : ''}
       ${task.prd ? `<div class="prd-link-row"><a class="prd-link" href="#" data-prd="${escape(task.prd)}">📄 View PRD</a></div>` : ''}
+      ${task.status === 'awaiting approval' ? `<div class="approve-row"><button class="approve-btn" data-id="${escape(task.id)}">✅ Approve</button></div>` : ''}
     </div>`;
   }
 
@@ -443,12 +444,34 @@ function renderBacklogList() {
       const prdPath = a.dataset.prd;
       list.querySelectorAll('.backlog-card').forEach(c => c.classList.remove('active'));
       a.closest('.backlog-card').classList.add('active');
-      loadBacklogPrd(prdPath);
+      loadBacklogPrd(a.dataset.prd);
+    });
+  });
+
+  list.querySelectorAll('.approve-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = 'Approving…';
+      const res = await fetch('/api/backlog/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: btn.dataset.id, status: 'approved' }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        backlogData.tasks = data.tasks;
+        backlogData.completed = data.completed;
+        renderBacklogFilters();
+        renderBacklogList();
+      }
     });
   });
 }
 
+let currentPrdPath = null;
+
 async function loadBacklogPrd(relPath) {
+  currentPrdPath = relPath;
   const panel = document.getElementById('backlog-prd-panel');
   panel.innerHTML = '<div class="docs-loading">Loading…</div>';
 
@@ -456,8 +479,74 @@ async function loadBacklogPrd(relPath) {
   if (!res.ok) { panel.innerHTML = '<div class="docs-loading">PRD not found.</div>'; return; }
 
   const text = await res.text();
+  renderPrdView(relPath, text);
+}
+
+function renderPrdView(relPath, text) {
+  const panel = document.getElementById('backlog-prd-panel');
   const filename = relPath.split('/').pop().replace(/\.md$/, '');
-  panel.innerHTML = `<div class="backlog-prd-header">${escape(filename)}</div><div class="docs-body">${renderMarkdown(text)}</div>`;
+  panel.innerHTML = `
+    <div class="backlog-prd-header">
+      <span>${escape(filename)}</span>
+      <button class="prd-edit-btn" id="prd-edit-btn">✏️ Edit</button>
+    </div>
+    <div id="prd-view-body" class="docs-body">${renderMarkdown(text)}</div>
+    <textarea id="prd-edit-body" class="prd-editor hidden">${escape(text)}</textarea>
+    <div id="prd-save-row" class="prd-save-row hidden">
+      <button id="prd-save-btn" class="prd-save-btn">💾 Save</button>
+      <button id="prd-cancel-btn" class="prd-cancel-btn">Cancel</button>
+      <span id="prd-save-status" class="prd-save-status"></span>
+    </div>
+  `;
+
+  const editBtn = panel.querySelector('#prd-edit-btn');
+  const viewBody = panel.querySelector('#prd-view-body');
+  const editBody = panel.querySelector('#prd-edit-body');
+  const saveRow = panel.querySelector('#prd-save-row');
+  const saveBtn = panel.querySelector('#prd-save-btn');
+  const cancelBtn = panel.querySelector('#prd-cancel-btn');
+  const saveStatus = panel.querySelector('#prd-save-status');
+
+  editBtn.addEventListener('click', () => {
+    viewBody.classList.add('hidden');
+    editBody.classList.remove('hidden');
+    saveRow.classList.remove('hidden');
+    editBtn.classList.add('hidden');
+    editBody.focus();
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    viewBody.classList.remove('hidden');
+    editBody.classList.add('hidden');
+    saveRow.classList.add('hidden');
+    editBtn.classList.remove('hidden');
+  });
+
+  saveBtn.addEventListener('click', async () => {
+    saveBtn.disabled = true;
+    saveStatus.textContent = 'Saving…';
+    const newText = editBody.value;
+    const res = await fetch(`/api/doc?path=${encodeURIComponent(relPath)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      body: newText,
+    });
+    if (res.ok) {
+      saveStatus.textContent = '✓ Saved';
+      saveBtn.disabled = false;
+      setTimeout(() => {
+        viewBody.innerHTML = renderMarkdown(newText);
+        viewBody.classList.remove('hidden');
+        editBody.classList.add('hidden');
+        saveRow.classList.add('hidden');
+        editBtn.classList.remove('hidden');
+        saveStatus.textContent = '';
+      }, 800);
+    } else {
+      saveStatus.textContent = '❌ Save failed';
+      saveBtn.disabled = false;
+    }
+  });
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
