@@ -11,6 +11,7 @@
     <div id="title">⚙️ Crux Dashboard</div>
     <div id="tab-bar">
       <button class="tab active" data-tab="chat">💬 Inter-agent chat</button>
+      <button class="tab" data-tab="telegram">📱 Telegram</button>
       <button class="tab" data-tab="docs">📄 Shared docs</button>
     </div>
     <div id="header-controls">
@@ -24,6 +25,14 @@
 
   <div id="pane-chat" class="pane active">
     <div id="chat"></div>
+  </div>
+
+  <div id="pane-telegram" class="pane hidden">
+    <div id="telegram-header">
+      <button class="tg-toggle active" data-agent="cto">⚙️ Kaspar ↔ Shruti</button>
+      <button class="tg-toggle" data-agent="ceo">🌟 Mira ↔ Shruti</button>
+    </div>
+    <div id="telegram-chat"></div>
   </div>
 
   <div id="pane-docs" class="pane hidden">

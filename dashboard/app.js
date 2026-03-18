@@ -66,12 +66,13 @@ function setupTabs() {
       document.querySelectorAll('.pane').forEach(p => p.classList.add('hidden'));
       document.getElementById(`pane-${target}`).classList.remove('hidden');
 
-      // Hide auto-refresh controls on docs tab
-      const isChatTab = target === 'chat';
-      autoRefreshLabel.style.display = isChatTab ? '' : 'none';
-      refreshBtn.style.display = isChatTab ? '' : 'none';
+      // Show auto-refresh only on chat tabs
+      const showRefresh = target === 'chat' || target === 'telegram';
+      autoRefreshLabel.style.display = showRefresh ? '' : 'none';
+      refreshBtn.style.display = showRefresh ? '' : 'none';
 
       if (target === 'docs') loadDocsList();
+      if (target === 'telegram') loadTelegramConvo('cto', true);
     });
   });
 }
@@ -129,22 +130,89 @@ function setupAutoRefresh() {
   const checkbox = document.getElementById('auto-refresh');
   const status   = document.getElementById('refresh-status');
 
+  function refreshActive() {
+    const activeTab = document.querySelector('.tab.active')?.dataset.tab;
+    if (activeTab === 'telegram') loadTelegramConvo(currentTgAgent, false);
+    else loadChat(false);
+    status.textContent = `Updated ${new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+  }
+
   checkbox.addEventListener('change', () => {
     if (checkbox.checked) {
-      autoRefreshTimer = setInterval(() => {
-        loadChat(false);
-        status.textContent = `Updated ${new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
-      }, 10000);
+      autoRefreshTimer = setInterval(refreshActive, 10000);
     } else {
       clearInterval(autoRefreshTimer);
       status.textContent = '';
     }
   });
 
-  document.getElementById('refresh-btn').addEventListener('click', () => {
-    loadChat(false);
-    status.textContent = `Updated ${new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+  document.getElementById('refresh-btn').addEventListener('click', refreshActive);
+}
+
+// ── Telegram tab ─────────────────────────────────────────────────────────────
+
+let currentTgAgent = 'cto';
+
+function setupTelegramToggles() {
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('.tg-toggle');
+    if (!btn) return;
+    document.querySelectorAll('.tg-toggle').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTgAgent = btn.dataset.agent;
+    loadTelegramConvo(currentTgAgent, true);
   });
+}
+
+async function loadTelegramConvo(agent, initial = false) {
+  const chat = document.getElementById('telegram-chat');
+  if (initial) chat.innerHTML = '<div id="empty">Loading…</div>';
+
+  const res = await fetch(`/api/telegram?agent=${agent}`);
+  if (!res.ok) { chat.innerHTML = `<div id="empty">Error: ${res.status}</div>`; return; }
+
+  const messages = await res.json();
+  if (!messages.length) { chat.innerHTML = '<div id="empty">No messages yet.</div>'; return; }
+
+  const agentLabel = agent === 'cto' ? '⚙️ Kaspar' : '🌟 Mira';
+  const agentClass = agent === 'cto' ? 'kaspar' : 'mira';
+
+  let html = '';
+  let lastDate = null;
+
+  for (const msg of messages) {
+    const date = fmtDate(msg.timestamp);
+    if (date !== lastDate) {
+      html += `<div class="date-divider">${escape(date)}</div>`;
+      lastDate = date;
+    }
+
+    const isShruti = msg.sender === 'shruti';
+    const senderLabel = isShruti ? '👤 Shruti' : agentLabel;
+    const bubbleClass = isShruti ? 'shruti' : agentClass;
+
+    const usageHtml = renderUsage(msg.usage);
+    const thinkingHtml = msg.thinking
+      ? `<details class="thinking">
+          <summary>💭 thinking${usageHtml ? ` <span class="thinking-usage">${usageHtml}</span>` : ''}</summary>
+          <div class="thinking-body">${escape(msg.thinking)}</div>
+        </details>`
+      : '';
+
+    html += `<div class="msg ${escape(bubbleClass)}">
+      <div class="msg-sender">${senderLabel}</div>
+      ${thinkingHtml}
+      <div class="msg-bubble">${escape(msg.text)}</div>
+      <div class="msg-meta">
+        <span class="meta-time">${escape(fmtTime(msg.timestamp))}</span>
+        ${!msg.thinking ? usageHtml : ''}
+      </div>
+    </div>`;
+  }
+
+  const wasAtBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 50;
+  chat.innerHTML = html;
+  if (initial || wasAtBottom) chat.scrollTop = chat.scrollHeight;
 }
 
 // ── Docs tab ──────────────────────────────────────────────────────────────────
@@ -259,5 +327,6 @@ function renderMarkdown(md) {
 document.addEventListener('DOMContentLoaded', () => {
   setupTabs();
   setupAutoRefresh();
+  setupTelegramToggles();
   loadChat(true);
 });

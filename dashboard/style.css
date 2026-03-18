@@ -243,6 +243,44 @@ body {
   margin-top: 60px;
 }
 
+/* Telegram tab */
+#telegram-header {
+  display: flex;
+  gap: 6px;
+  padding: 12px 20px 0;
+  flex-shrink: 0;
+}
+
+.tg-toggle {
+  background: none;
+  border: 1px solid #30363d;
+  color: #8b949e;
+  padding: 5px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: all 0.15s;
+}
+.tg-toggle:hover { background: #21262d; color: #e6edf3; }
+.tg-toggle.active { background: #21262d; border-color: #58a6ff; color: #e6edf3; font-weight: 600; }
+
+#telegram-chat {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Shruti bubble — right-aligned, distinct color */
+.msg.shruti { align-self: flex-end; align-items: flex-end; }
+.msg.shruti .msg-bubble {
+  background: #2d4a22;
+  color: #aff27d;
+  border-bottom-right-radius: 4px;
+}
+
 /* Thinking bubble */
 .thinking {
   margin-bottom: 4px;

@@ -224,6 +224,61 @@ async function getConvo() {
 
 // ── HTTP ──────────────────────────────────────────────────────────────────────
 
+// ── Telegram conversation builder ─────────────────────────────────────────────
+
+async function getTelegramConvo(agentId) {
+  // Returns Shruti↔Agent messages from the active Telegram direct session
+  const sessionKey = `agent:${agentId}:telegram:direct:6597377344`;
+  const sessionFile = getSessionFile(agentId, sessionKey);
+  if (!sessionFile) return [];
+
+  const entries = await parseJSONL(sessionFile);
+  const messages = [];
+
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (e.type !== 'message') continue;
+    const role = e.message?.role;
+    const blocks = Array.isArray(e.message?.content) ? e.message.content : [];
+    const prov = e.message?.provenance?.kind;
+
+    // Skip inter_session relays, tool results, system messages
+    if (prov === 'inter_session') continue;
+    if (role !== 'user' && role !== 'assistant') continue;
+
+    if (role === 'user') {
+      // Extract Shruti's actual message — strip the metadata envelope.
+      // The real message is the last non-empty paragraph after the metadata JSON blocks.
+      const rawText = blocks.filter(b => b.type === 'text').map(b => b.text).join('\n');
+      // Remove the Conversation info block (```json ... ```)
+      let text = rawText
+        .replace(/Conversation info \(untrusted metadata\):\s*```json[\s\S]*?```/g, '')
+        .replace(/Sender \(untrusted metadata\):\s*```json[\s\S]*?```/g, '')
+        .replace(/^\[[\w\s\-:,]+UTC\]\s*/m, '')
+        .trim();
+      if (!text || shouldSkip(text)) continue;
+      // Skip OpenClaw system injections
+      if (/^A new session was started/i.test(text)) continue;
+      if (/^Read HEARTBEAT/i.test(text)) continue;
+      if (/^OpenClaw runtime context/i.test(text)) continue;
+      messages.push({ sender: 'shruti', text, timestamp: e.timestamp, usage: null, thinking: null });
+    }
+
+    if (role === 'assistant') {
+      const text = extractText(e.message.content);
+      if (!text || shouldSkip(text)) continue;
+      if (/^✅ New session started/i.test(text)) continue;
+      if (/^HEARTBEAT_OK/i.test(text)) continue;
+      if (/^NO_REPLY/i.test(text)) continue;
+      if (/^ANNOUNCE_SKIP/i.test(text)) continue;
+      const thinking = extractThinking(blocks) || findPrecedingThinking(entries, i);
+      messages.push({ sender: agentId, text, timestamp: e.timestamp, usage: e.message?.usage || null, thinking });
+    }
+  }
+
+  return messages;
+}
+
 const SHARED_DOCS = '/root/.openclaw/shared-docs';
 const DOCS_EXCLUDE = ['node_modules', '.git'];
 
@@ -268,6 +323,19 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/convo') {
     try {
       const data = await getConvo();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(data));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: e.message }));
+    }
+    return;
+  }
+
+  if (url.pathname === '/api/telegram') {
+    const agent = url.searchParams.get('agent') || 'cto';
+    try {
+      const data = await getTelegramConvo(agent);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(data));
     } catch (e) {
