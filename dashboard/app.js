@@ -371,29 +371,29 @@ async function loadBacklog() {
 
   list.innerHTML = html;
 
-  // Wire up PRD links → open in docs pane
+  // Wire up PRD links → render in right-hand panel
   list.querySelectorAll('.prd-link').forEach(a => {
     a.addEventListener('click', e => {
       e.preventDefault();
       const prdPath = a.dataset.prd;
-      // Switch to docs tab
-      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-      const docsTab = document.querySelector('.tab[data-tab="docs"]');
-      if (docsTab) docsTab.classList.add('active');
-      document.querySelectorAll('.pane').forEach(p => p.classList.add('hidden'));
-      document.getElementById('pane-docs').classList.remove('hidden');
-      // Load the doc (loadDocsList first to populate sidebar)
-      loadDocsList().then(() => {
-        // Highlight the item in sidebar if present
-        const item = document.querySelector(`.docs-item[data-path="${CSS.escape(prdPath)}"]`);
-        if (item) {
-          document.querySelectorAll('.docs-item').forEach(el => el.classList.remove('active'));
-          item.classList.add('active');
-        }
-        loadDoc(prdPath);
-      });
+      // Mark active card
+      list.querySelectorAll('.backlog-card').forEach(c => c.classList.remove('active'));
+      a.closest('.backlog-card').classList.add('active');
+      loadBacklogPrd(prdPath);
     });
   });
+}
+
+async function loadBacklogPrd(relPath) {
+  const panel = document.getElementById('backlog-prd-panel');
+  panel.innerHTML = '<div class="docs-loading">Loading…</div>';
+
+  const res = await fetch(`/api/doc?path=${encodeURIComponent(relPath)}`);
+  if (!res.ok) { panel.innerHTML = '<div class="docs-loading">PRD not found.</div>'; return; }
+
+  const text = await res.text();
+  const filename = relPath.split('/').pop().replace(/\.md$/, '');
+  panel.innerHTML = `<div class="backlog-prd-header">${escape(filename)}</div><div class="docs-body">${renderMarkdown(text)}</div>`;
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
