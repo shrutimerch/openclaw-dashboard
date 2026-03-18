@@ -485,3 +485,86 @@ details[open].completed-section > summary::before { content: '▼'; }
 .completed-section .backlog-card:hover {
   opacity: 0.8;
 }
+
+/* ── Backlog filters ──────────────────────────────────────────────────────── */
+#backlog-sidebar {
+  width: 340px;
+  min-width: 260px;
+  flex-shrink: 0;
+  border-right: 1px solid #21262d;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#backlog-filters {
+  padding: 12px 16px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid #21262d;
+  flex-shrink: 0;
+}
+
+/* override old #backlog-list sizing — now inside #backlog-sidebar */
+#backlog-list {
+  width: auto;
+  min-width: unset;
+  border-right: none;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid #30363d;
+  background: transparent;
+  color: #8b949e;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.filter-pill:hover {
+  border-color: #58a6ff;
+  color: #e6edf3;
+}
+
+.filter-pill.filter-active {
+  background: #21262d;
+  border-color: #58a6ff;
+  color: #e6edf3;
+}
+
+.filter-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.filter-count {
+  background: #21262d;
+  border-radius: 8px;
+  padding: 0 5px;
+  font-size: 10px;
+  color: #8b949e;
+}
+
+.filter-pill.filter-active .filter-count {
+  background: #30363d;
+}
+
+.backlog-card.faded {
+  opacity: 0.5;
+}
+
+.backlog-card.faded:hover {
+  opacity: 0.8;
+}

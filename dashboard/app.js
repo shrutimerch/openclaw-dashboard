@@ -334,6 +334,9 @@ const STATUS_CONFIG = {
   'done':              { color: '#27ae60', label: 'Done' },
 };
 
+let backlogData = { tasks: [], completed: [] };
+let activeBacklogFilter = 'all';
+
 async function loadBacklog() {
   const list = document.getElementById('backlog-list');
   list.innerHTML = '<div class="docs-loading">Loading…</div>';
@@ -341,16 +344,64 @@ async function loadBacklog() {
   const res = await fetch('/api/backlog');
   if (!res.ok) { list.innerHTML = '<div class="docs-loading">Error loading backlog</div>'; return; }
 
-  const data = await res.json();
-  const tasks = data.tasks || [];
+  backlogData = await res.json();
+  backlogData.tasks = backlogData.tasks || [];
+  backlogData.completed = backlogData.completed || [];
 
-  const completed = data.completed || [];
+  renderBacklogFilters();
+  renderBacklogList();
+}
 
-  if (!tasks.length && !completed.length) { list.innerHTML = '<div class="docs-loading">No tasks yet.</div>'; return; }
+function renderBacklogFilters() {
+  const filtersEl = document.getElementById('backlog-filters');
+  const allTasks = [...backlogData.tasks, ...backlogData.completed];
 
-  // Sort active: in-progress first, then by id desc
-  const statusOrder = { 'in progress': 0, 'in review': 1, 'approved': 2, 'awaiting approval': 3, 'drafting': 4 };
-  const sorted = [...tasks].sort((a, b) => {
+  const counts = {};
+  for (const t of allTasks) counts[t.status] = (counts[t.status] || 0) + 1;
+
+  const filterOptions = [{ key: 'all', label: 'All', count: allTasks.length }];
+  const statusOrder = ['in progress', 'in review', 'approved', 'awaiting approval', 'drafting', 'done'];
+  for (const s of statusOrder) {
+    if (counts[s]) {
+      const cfg = STATUS_CONFIG[s] || { label: s, color: '#888' };
+      filterOptions.push({ key: s, label: cfg.label, count: counts[s], color: cfg.color });
+    }
+  }
+
+  let html = '';
+  for (const f of filterOptions) {
+    const active = activeBacklogFilter === f.key ? ' filter-active' : '';
+    const dot = f.color ? `<span class="filter-dot" style="background:${f.color}"></span>` : '';
+    html += `<button class="filter-pill${active}" data-filter="${escape(f.key)}">${dot}${escape(f.label)} <span class="filter-count">${f.count}</span></button>`;
+  }
+
+  filtersEl.innerHTML = html;
+
+  filtersEl.querySelectorAll('.filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeBacklogFilter = btn.dataset.filter;
+      filtersEl.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('filter-active'));
+      btn.classList.add('filter-active');
+      renderBacklogList();
+    });
+  });
+}
+
+function renderBacklogList() {
+  const list = document.getElementById('backlog-list');
+  const allTasks = [...backlogData.tasks, ...backlogData.completed];
+
+  const filtered = activeBacklogFilter === 'all'
+    ? allTasks
+    : allTasks.filter(t => t.status === activeBacklogFilter);
+
+  if (!filtered.length) {
+    list.innerHTML = '<div class="docs-loading">No tasks match this filter.</div>';
+    return;
+  }
+
+  const statusOrder = { 'in progress': 0, 'in review': 1, 'approved': 2, 'awaiting approval': 3, 'drafting': 4, 'done': 5 };
+  const sorted = [...filtered].sort((a, b) => {
     const so = (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9);
     if (so !== 0) return so;
     return b.id.localeCompare(a.id);
@@ -358,7 +409,8 @@ async function loadBacklog() {
 
   function renderCard(task) {
     const cfg = STATUS_CONFIG[task.status] || { color: '#888', label: task.status };
-    return `<div class="backlog-card">
+    const faded = task.status === 'done' ? ' faded' : '';
+    return `<div class="backlog-card${faded}">
       <div class="backlog-card-header">
         <span class="task-id">#${escape(task.id)}</span>
         <span class="task-title">${escape(task.title)}</span>
@@ -369,24 +421,12 @@ async function loadBacklog() {
     </div>`;
   }
 
-  let html = sorted.map(renderCard).join('');
+  list.innerHTML = sorted.map(renderCard).join('');
 
-  if (completed.length) {
-    const completedSorted = [...completed].sort((a, b) => b.id.localeCompare(a.id));
-    html += `<details class="completed-section">
-      <summary>✅ Completed (${completed.length})</summary>
-      ${completedSorted.map(renderCard).join('')}
-    </details>`;
-  }
-
-  list.innerHTML = html;
-
-  // Wire up PRD links → render in right-hand panel
   list.querySelectorAll('.prd-link').forEach(a => {
     a.addEventListener('click', e => {
       e.preventDefault();
       const prdPath = a.dataset.prd;
-      // Mark active card
       list.querySelectorAll('.backlog-card').forEach(c => c.classList.remove('active'));
       a.closest('.backlog-card').classList.add('active');
       loadBacklogPrd(prdPath);
