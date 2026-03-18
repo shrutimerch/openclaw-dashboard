@@ -128,47 +128,20 @@ async function getConvo() {
     // Path 1: sessions_send tool calls
     for (const [k, v] of buildSendIndex(entries)) mergeIntoIndex(k, v);
 
-    // Path 2: direct assistant text responses (e.g. Telegram replies delivered outside sessions_send).
-    // Only index text→thinking from sessions that are NOT telegram channels —
-    // Telegram session thinking is about responding to Shruti, not Mira, and would mislead the dashboard.
-    // We detect telegram sessions by checking the sessions.json index.
-    // Detect if this session file is a Telegram (Shruti-facing) session.
-    // Strategy: scan the first user messages. If any contain Shruti's sender metadata
-    // (not inter_session provenance), it's a telegram session. Inter-session messages
-    // have provenance.kind === 'inter_session'.
-    const isTelegramFile = (() => {
-      let checked = 0;
-      for (const e of entries) {
-        if (e.type !== 'message' || e.message?.role !== 'user') continue;
-        if (checked++ > 20) break;
-        const prov = e.message?.provenance;
-        // If it has no provenance and contains "sender_id" metadata → it's a Telegram message
-        if (!prov && JSON.stringify(e.message?.content || '').includes('sender_id')) return true;
-        // If provenance.kind is inter_session from CEO → it's a Mira-facing session
-        if (prov?.kind === 'inter_session' && prov?.sourceSessionKey?.includes('ceo')) return false;
-      }
-      // Fallback: check current sessions.json UUID mapping
-      const sessionIndex = (() => {
-        try { return JSON.parse(fs.readFileSync(path.join(ctoSessionDir, 'sessions.json'), 'utf8')); } catch { return {}; }
-      })();
-      const fileUUID = path.basename(f).match(/^([0-9a-f-]{36})/)?.[1] || '';
-      return Object.entries(sessionIndex).some(([key, val]) =>
-        key.includes('telegram') && val.sessionId === fileUUID
-      );
-    })();
-
-    if (!isTelegramFile) {
-      for (let i = 0; i < entries.length; i++) {
-        const e = entries[i];
-        if (e.type !== 'message' || e.message?.role !== 'assistant') continue;
-        const blocks = Array.isArray(e.message?.content) ? e.message.content : [];
-        const hasSend = blocks.some(b => b.type === 'toolCall' && b.name === 'sessions_send');
-        if (hasSend) continue; // already handled in buildSendIndex
-        const text = extractText(e.message.content);
-        if (!text || shouldSkip(text)) continue;
-        const thinking = extractThinking(blocks) || findPrecedingThinking(entries, i);
-        mergeIntoIndex(text, { usage: e.message?.usage || null, thinking });
-      }
+    // Path 2: direct assistant text responses (e.g. replies delivered outside sessions_send).
+    // Index all assistant turns — the thinking here is always in the context of messaging Mira,
+    // even if the message text superficially sounds like it's for Shruti (e.g. "Hey Shruti! 👋"
+    // sent to Mira = Kaspar relaying a greeting to Mira on Shruti's behalf).
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      if (e.type !== 'message' || e.message?.role !== 'assistant') continue;
+      const blocks = Array.isArray(e.message?.content) ? e.message.content : [];
+      const hasSend = blocks.some(b => b.type === 'toolCall' && b.name === 'sessions_send');
+      if (hasSend) continue; // already handled in buildSendIndex
+      const text = extractText(e.message.content);
+      if (!text || shouldSkip(text)) continue;
+      const thinking = extractThinking(blocks) || findPrecedingThinking(entries, i);
+      mergeIntoIndex(text, { usage: e.message?.usage || null, thinking });
     }
   }
 
