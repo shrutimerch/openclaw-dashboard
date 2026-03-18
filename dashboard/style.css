@@ -454,3 +454,34 @@ details[open].thinking summary::before { content: '▼'; }
   border-color: #58a6ff;
   background: #1c2432;
 }
+
+/* ── Completed section ───────────────────────────────────────────────────── */
+.completed-section {
+  margin-top: 4px;
+}
+
+.completed-section > summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8b949e;
+  cursor: pointer;
+  padding: 8px 4px;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+
+.completed-section > summary::-webkit-details-marker { display: none; }
+.completed-section > summary::before { content: '▶'; font-size: 9px; color: #484f58; }
+details[open].completed-section > summary::before { content: '▼'; }
+.completed-section > summary:hover { color: #e6edf3; }
+
+.completed-section .backlog-card {
+  opacity: 0.55;
+}
+
+.completed-section .backlog-card:hover {
+  opacity: 0.8;
+}

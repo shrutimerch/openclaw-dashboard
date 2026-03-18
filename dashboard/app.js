@@ -344,29 +344,39 @@ async function loadBacklog() {
   const data = await res.json();
   const tasks = data.tasks || [];
 
-  if (!tasks.length) { list.innerHTML = '<div class="docs-loading">No tasks yet.</div>'; return; }
+  const completed = data.completed || [];
 
-  // Sort: in-progress first, then by id desc
-  const statusOrder = { 'in progress': 0, 'in review': 1, 'approved': 2, 'awaiting approval': 3, 'drafting': 4, 'done': 5 };
+  if (!tasks.length && !completed.length) { list.innerHTML = '<div class="docs-loading">No tasks yet.</div>'; return; }
+
+  // Sort active: in-progress first, then by id desc
+  const statusOrder = { 'in progress': 0, 'in review': 1, 'approved': 2, 'awaiting approval': 3, 'drafting': 4 };
   const sorted = [...tasks].sort((a, b) => {
     const so = (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9);
     if (so !== 0) return so;
     return b.id.localeCompare(a.id);
   });
 
-  let html = '';
-  for (const task of sorted) {
+  function renderCard(task) {
     const cfg = STATUS_CONFIG[task.status] || { color: '#888', label: task.status };
-    const hasPrd = task.prd ? true : false;
-    html += `<div class="backlog-card">
+    return `<div class="backlog-card">
       <div class="backlog-card-header">
         <span class="task-id">#${escape(task.id)}</span>
         <span class="task-title">${escape(task.title)}</span>
         <span class="status-badge" style="background:${cfg.color}">${escape(cfg.label)}</span>
       </div>
       ${task.notes ? `<div class="task-notes">${escape(task.notes)}</div>` : ''}
-      ${hasPrd ? `<div class="prd-link-row"><a class="prd-link" href="#" data-prd="${escape(task.prd)}">📄 View PRD</a></div>` : ''}
+      ${task.prd ? `<div class="prd-link-row"><a class="prd-link" href="#" data-prd="${escape(task.prd)}">📄 View PRD</a></div>` : ''}
     </div>`;
+  }
+
+  let html = sorted.map(renderCard).join('');
+
+  if (completed.length) {
+    const completedSorted = [...completed].sort((a, b) => b.id.localeCompare(a.id));
+    html += `<details class="completed-section">
+      <summary>✅ Completed (${completed.length})</summary>
+      ${completedSorted.map(renderCard).join('')}
+    </details>`;
   }
 
   list.innerHTML = html;

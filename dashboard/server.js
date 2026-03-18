@@ -352,14 +352,17 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/backlog') {
-    const backlogPath = path.join(SHARED_DOCS, 'BACKLOG.json');
+    const backlogPath = path.join(SHARED_DOCS, 'crux/BACKLOG.json');
+    const completedPath = path.join(SHARED_DOCS, 'crux/COMPLETED.json');
     try {
-      const content = fs.readFileSync(backlogPath, 'utf8');
+      const backlog = JSON.parse(fs.readFileSync(backlogPath, 'utf8'));
+      let completed = { tasks: [] };
+      try { completed = JSON.parse(fs.readFileSync(completedPath, 'utf8')); } catch {}
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(content);
+      res.end(JSON.stringify({ tasks: backlog.tasks, completed: completed.tasks }));
     } catch {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ tasks: [] }));
+      res.end(JSON.stringify({ tasks: [], completed: [] }));
     }
     return;
   }
